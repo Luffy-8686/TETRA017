@@ -1,19 +1,117 @@
-# CreditVision — Transparent Credit Scoring & AI-Driven Micro-Investment Advisor
+# 🛡️ InvoiceGuard — AI-Powered Invoice Risk Scanner
+### TetraTHON 2026 · Track C: FinTech · Problem Statement 1
 
-> **TetraTHON 2026 — FinTech Track Submission**  
-> ⚠️ All outputs are for educational purposes only and do not constitute regulated financial advice.
+> An AI-powered prototype that reads invoices in PDF or HTML format, extracts relevant fields using **Google Gemini 1.5 Flash Vision AI**, reconciles them against a purchase ledger and vendor master, and surfaces anomalies with a clear audit trail and risk scoring — all on a clean, audit-friendly dashboard.
 
 ---
 
-## 🚀 Tech Stack
+## 🚀 Quick Start
 
-| Layer | Technology |
-|---|---|
-| Frontend | React 18 + Vite + Tailwind CSS v4 |
-| Backend | Node.js + Express.js |
-| Charts | Recharts |
-| HTTP Client | Axios |
-| API Style | REST API |
+### Prerequisites
+- Node.js 18+ installed
+- A **Google Gemini API Key** (free at [aistudio.google.com](https://aistudio.google.com))
+
+### 1. Set up environment
+```bash
+# Server env (already configured if you followed setup)
+echo "GEMINI_API_KEY=your_key_here" > server/.env
+```
+
+### 2. Install dependencies
+```bash
+cd server && npm install
+cd ../client && npm install
+```
+
+### 3. Start both servers
+```bash
+# Terminal 1 — Backend (port 5000)
+cd server && npm run dev
+
+# Terminal 2 — Frontend (port 5173)
+cd client && npm run dev
+```
+
+### 4. Open browser
+Navigate to: **http://localhost:5173**
+
+Or simply double-click **START_APP.bat** in the project root.
+
+---
+
+## 🎬 Demo Walkthrough (2–3 minutes)
+
+### Step 1 — Generate demo invoices
+```bash
+node scripts/generate_demo_invoices.js
+```
+This creates 18 synthetic invoice HTML files in `demo_data/invoices/`.
+
+### Step 2 — Upload to the app
+1. Go to http://localhost:5173
+2. Upload all files from `demo_data/invoices/` (select all, multi-file)
+3. Upload `demo_data/purchase_ledger.csv`
+4. Upload `demo_data/vendor_master.csv`
+5. Click **"Extract & Analyse →"**
+
+### Step 3 — Watch AI extraction + processing
+- Gemini 1.5 Flash extracts all fields from each invoice (~5–10s per invoice)
+- Reconciliation engine runs 7 anomaly checks automatically
+- Dashboard loads with flagged exceptions sorted by risk score
+
+### Step 4 — Explore the dashboard
+- Filter by **HIGH** risk → see duplicate, amount mismatch, invalid GSTIN
+- Click any exception row → detail drawer opens with invoice preview, field comparison, confidence scores
+- Switch to **Audit Log** tab → searchable record of every check performed
+
+---
+
+## 🔍 Anomaly Types Detected
+
+| Exception | Risk Score | Demo Invoice |
+|---|---|---|
+| 🔁 Duplicate Invoice | **90 HIGH** | `INV-2024-001_TechSupplies_DUPLICATE.html` |
+| 💰 Amount Mismatch | **75 HIGH** | `INV-2024-006_OfficeMart_AmountMismatch.html` |
+| 📭 Missing Ledger | **60 MEDIUM** | `INV-2024-007_PrintPro_MissingLedger.html` |
+| 🏢 Unknown Vendor | **55 MEDIUM** | `INV-2024-005_SkyNet_UnknownVendor.html` |
+| 🔴 Invalid GSTIN | **50 MEDIUM** | `INV-2024-004_GlobalTrade_InvalidGSTIN.html` |
+| 📈 Unusual Activity | **35 LOW** | `INV-2024-017_Sharma_UnusualAmount.html` |
+
+---
+
+## 🏗️ Architecture
+
+```
+Browser (React 18 + Vite + Tailwind CSS v4)
+    ↕  REST API (axios)
+Express.js API (Node 18, port 5000)
+    ├── POST /api/upload/session         — create session
+    ├── POST /api/upload/invoices        — upload + Gemini extraction
+    ├── POST /api/upload/ledger          — CSV/XLSX ledger import
+    ├── POST /api/upload/vendors         — CSV/XLSX vendor master import
+    ├── POST /api/sessions/process       — run reconciliation + risk scoring
+    ├── GET  /api/results/exceptions     — filterable exception list
+    ├── GET  /api/results/audit-log      — searchable audit trail
+    ├── GET  /api/results/stats          — summary statistics
+    └── GET  /api/upload/preview/:id     — serve invoice file for preview
+    ↕
+Google Gemini 1.5 Flash (Vision + JSON mode)
+    ↕
+SQLite via sql.js (invoiceguard.db — zero config, pure JS)
+```
+
+### How Extraction Works
+1. Invoice file (HTML/PDF/PNG) is uploaded to the server
+2. File is base64-encoded and sent to **Gemini 1.5 Flash** with a structured JSON prompt
+3. Gemini returns `responseMimeType: "application/json"` — directly parseable, no regex
+4. Per-field confidence is computed heuristically: format validity + cross-field consistency (taxable + GST ≈ total)
+5. All fields + confidence stored in SQLite
+
+### How Matching Works
+- Invoice number: exact match after normalization (remove spaces, dashes, uppercase)
+- Vendor name: fuzzy match using Levenshtein distance (threshold 75%) — handles "Pvt Ltd" vs "Pvt. Ltd."
+- Amount mismatch threshold: >2% variance from ledger amount
+- Unusual activity: z-score > 2.0 vs vendor's historical invoice amounts
 
 ---
 
@@ -21,88 +119,64 @@
 
 ```
 Tetrathon/
-├── client/          # React frontend (port 5173)
+├── server/                  Express.js API
+│   ├── src/
+│   │   ├── index.js         Entry point
+│   │   ├── config.js        Constants, risk weights
+│   │   ├── db.js            sql.js SQLite (pure JS)
+│   │   ├── routes/
+│   │   │   ├── upload.js    File upload + extraction
+│   │   │   ├── sessions.js  Process + session CRUD
+│   │   │   └── results.js   Exceptions, audit log, stats
+│   │   └── services/
+│   │       ├── extractor.js   Gemini Vision API call
+│   │       ├── reconciler.js  7 anomaly check engine
+│   │       ├── riskScorer.js  0–100 risk scoring
+│   │       └── auditLogger.js Full audit trail
+│   └── uploads/             Uploaded files (gitignored)
+│
+├── client/                  React 18 + Vite + Tailwind
 │   └── src/
-│       ├── pages/   # Landing, CreditAssessment, ScoreResult, RiskProfiler, InvestmentAdvice, Dashboard
-│       ├── components/  # Navbar, ScoreGauge, FeatureBar, ChatBot, GrowthChart, etc.
-│       ├── api/     # Axios client
-│       └── context/ # Global state
-├── server/          # Express REST API (port 5000)
-│   └── src/
-│       ├── engines/  # creditScoringEngine, explainabilityEngine, riskProfileEngine, investmentEngine
-│       ├── routes/   # /api/credit-score, /api/risk-profile, /api/investment-advice, /api/dashboard
-│       └── data/     # 10 synthetic user profiles
-└── README.md
+│       ├── pages/
+│       │   ├── UploadPage.jsx
+│       │   ├── ProcessingPage.jsx
+│       │   └── DashboardPage.jsx
+│       ├── components/
+│       │   ├── ExceptionDetailDrawer.jsx
+│       │   ├── SummaryCards.jsx
+│       │   └── AuditLogTable.jsx
+│       └── api/client.js    Axios API client
+│
+├── demo_data/
+│   ├── invoices/            18 synthetic HTML invoices
+│   ├── purchase_ledger.csv
+│   └── vendor_master.csv
+│
+└── scripts/
+    └── generate_demo_invoices.js
 ```
 
 ---
 
-## 🔌 REST API Endpoints
+## ⚙️ Tech Stack
 
-| Method | Endpoint | Description |
+| Layer | Technology | Why |
 |---|---|---|
-| GET | `/api/health` | Health check |
-| POST | `/api/credit-score` | Submit digital signals → score + explanations |
-| GET | `/api/risk-profile/questions` | Get 7 profiling questions |
-| POST | `/api/risk-profile` | Submit answers → risk bucket |
-| POST | `/api/investment-advice` | Get allocation + 5-year growth data |
-| GET | `/api/dashboard/profiles` | All 10 sample profiles |
-| GET | `/api/dashboard/profiles/:id` | Single profile |
-| GET | `/api/dashboard/stats` | Aggregate statistics |
+| Frontend | React 18 + Vite + Tailwind v4 | Fast, modern, great DX |
+| Backend | Node.js + Express.js | Fast scaffold, async-ready |
+| AI/LLM | Google Gemini 1.5 Flash | Vision + JSON mode, free tier |
+| Database | sql.js (pure JS SQLite) | Zero native deps — runs anywhere |
+| Data parsing | csv-parse + xlsx | CSV and Excel support |
 
 ---
 
-## 🏃 Running the App
-
-### Step 1 — Start the Backend Server
-
-```bash
-cd server
-npm install
-npm run dev     # starts on http://localhost:5000
-```
-
-### Step 2 — Start the Frontend
-
-```bash
-cd client
-npm install
-npm run dev     # starts on http://localhost:5173
-```
-
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+## 🔒 Security Notes
+- API key stored in `.env` (gitignored)
+- Helmet.js for HTTP security headers
+- File type validation on all uploads
+- CORS restricted to localhost in development
 
 ---
 
-## ✨ Features
-
-### 1. Credit Likelihood Scoring Engine
-- 6 non-traditional digital signals: mobile recharge frequency, utility payment regularity, e-commerce volume, e-commerce consistency, monthly income, EMI burden
-- Weighted multi-factor model → Credit Likelihood Score (0–100)
-- Risk bucket classification: Low / Medium / High
-- SHAP-inspired explainability: top-3 feature contributions with improvement roadmap
-
-### 2. Conversational Risk Profiler
-- 7-question chatbot-style assessment
-- State machine maps answers to Conservative / Moderate / Aggressive investor profile
-- Animated chat bubbles with sequential question delivery
-
-### 3. AI-Driven Micro-Investment Advisor
-- Rule-based instrument allocation by risk bucket
-- 5-year SIP growth simulation across 3 scenarios (Conservative / Moderate / Optimistic)
-- Recharts interactive growth chart
-- Portfolio allocation donut chart
-- Monthly amount slider (₹500 – ₹5,000)
-
-### 4. Dashboard
-- 10 synthetic user profiles across Tier-2/3 cities
-- Score distribution bar chart
-- Risk bucket distribution visualisation
-- Search and filter by name, city, occupation, or risk bucket
-- Profile detail modal with mini score gauge
-
----
-
-## ⚠️ Disclaimer
-
-All credit scores, investment projections, and financial recommendations are generated using simulated mathematical models **for educational purposes only**. They do **not** constitute regulated financial advice, solicitation, or official credit assessment. Please consult a SEBI-registered financial advisor before making any investment decisions. Past performance does not guarantee future results.
+*Built for TetraTHON 2026 — Track C: FinTech, Problem Statement 1*
+*"AI-Powered Invoice Risk Scanner for MSMEs and Audit Teams"*

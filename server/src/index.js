@@ -1,88 +1,108 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const errorHandler = require('./middleware/errorHandler');
+const path = require('path');
+const config = require('./config');
+const { initDb } = require('./db');
 
-const creditScoreRoutes = require('./routes/creditScore');
-const riskProfileRoutes = require('./routes/riskProfile');
-const investmentRoutes = require('./routes/investment');
-const dashboardRoutes = require('./routes/dashboard');
+const uploadRoutes = require('./routes/upload');
+const sessionRoutes = require('./routes/sessions');
+const resultRoutes = require('./routes/results');
+const vendorRoutes = require('./routes/vendors');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
 
-// Allow origins: local dev + Vercel production domain
 const ALLOWED_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:3000',
-  'https://straw-hat-fin-tech.vercel.app',   // Production Vercel frontend
-  process.env.CLIENT_URL,                     // Optional override via env var
+  config.CLIENT_URL,
 ].filter(Boolean);
 
 // Middleware
-app.use(helmet());
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (curl, Postman) or from allowed origins
-    if (!origin || ALLOWED_ORIGINS.includes(origin) || (process.env.CLIENT_URL && origin.endsWith('.vercel.app'))) {
-      callback(null, true);
-    } else {
-      callback(new Error(`CORS: origin ${origin} not allowed`));
-    }
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) callback(null, true);
+    else callback(new Error(`CORS: origin ${origin} not allowed`));
   },
   credentials: true,
 }));
 app.use(morgan('dev'));
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
-// Root route — shows API info instead of 404
-app.get('/', (req, res) => {
-  res.json({
-    name: 'CreditVision FinTech API',
-    status: '✅ Running',
-    version: '1.0.0',
-    description: 'Credit Scoring & Micro-Investment Advisor — TetraTHON 2026',
-    endpoints: {
-      health:      'GET  /api/health',
-      creditScore: 'POST /api/credit-score',
-      questions:   'GET  /api/risk-profile/questions',
-      riskProfile: 'POST /api/risk-profile',
-      investment:  'POST /api/investment-advice',
-      profiles:    'GET  /api/dashboard/profiles',
-      stats:       'GET  /api/dashboard/stats',
-    },
-    timestamp: new Date().toISOString(),
-  });
-});
-
-// Health check
+// Health
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    message: 'FinTech API is running',
-    timestamp: new Date().toISOString(),
+    service: 'InvoiceGuard API',
     version: '1.0.0',
+    timestamp: new Date().toISOString(),
+    gemini_configured: !!config.GEMINI_API_KEY,
+  });
+});
+
+// Root info
+app.get('/', (req, res) => {
+  res.json({
+    name: 'InvoiceGuard — AI-Powered Invoice Risk Scanner',
+    version: '1.0.0',
+    hackathon: 'TetraTHON 2026 — Track C: FinTech, PS-1',
+    endpoints: {
+      health:             'GET  /api/health',
+      createSession:      'POST /api/upload/session',
+      uploadInvoices:     'POST /api/upload/invoices?session_id=',
+      uploadLedger:       'POST /api/upload/ledger?session_id=',
+      uploadVendors:      'POST /api/upload/vendors?session_id=',
+      previewInvoice:     'GET  /api/upload/preview/:invoiceId',
+      processSession:     'POST /api/sessions/process?session_id=',
+      listSessions:       'GET  /api/sessions',
+      exceptions:         'GET  /api/results/exceptions?session_id=',
+      updateStatus:       'PATCH /api/results/exceptions/:id/status',
+      auditLog:           'GET  /api/results/audit-log?session_id=',
+      stats:              'GET  /api/results/stats?session_id=',
+      invoices:           'GET  /api/results/invoices?session_id=',
+      vendorProfiles:     'GET  /api/vendors/profiles?session_id=',
+      computeVendors:     'POST /api/vendors/compute?session_id=',
+      allTimeVendors:     'GET  /api/vendors/all-time',
+    },
   });
 });
 
 // Routes
-app.use('/api/credit-score', creditScoreRoutes);
-app.use('/api/risk-profile', riskProfileRoutes);
-app.use('/api/investment-advice', investmentRoutes);
-app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/sessions', sessionRoutes);
+app.use('/api/results', resultRoutes);
+app.use('/api/vendors', vendorRoutes);
 
-// 404 handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' });
-});
+// 404
+app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
 // Error handler
-app.use(errorHandler);
-
-app.listen(PORT, () => {
-  console.log(`\n🚀 FinTech API Server running on http://localhost:${PORT}`);
-  console.log(`📊 Health check: http://localhost:${PORT}/api/health\n`);
+app.use((err, req, res, next) => {
+  console.error('Error:', err.message);
+  res.status(err.statusCode || 500).json({
+    error: err.message || 'Internal Server Error',
+    ...(config.NODE_ENV === 'development' && { stack: err.stack }),
+  });
 });
+
+// Start server after DB is initialized
+(async () => {
+  try {
+    await initDb();
+    console.log('✅ Database initialized');
+    app.listen(config.PORT, () => {
+      console.log(`\n🚀 InvoiceGuard API running on http://localhost:${config.PORT}`);
+      console.log(`🔑 Gemini API: ${config.GEMINI_API_KEY ? '✅ Configured' : '❌ Missing'}`);
+      console.log(`📦 DB: ${config.DB_PATH}`);
+      console.log(`📁 Uploads: ${config.UPLOAD_DIR}\n`);
+    });
+  } catch (err) {
+    console.error('Failed to initialize:', err);
+    process.exit(1);
+  }
+})();
 
 module.exports = app;

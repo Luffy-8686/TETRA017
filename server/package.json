@@ -1,17 +1,24 @@
 {
-  "name": "fintech-server",
+  "name": "invoiceguard-server",
   "version": "1.0.0",
-  "description": "FinTech Credit Scoring & Micro-Investment Advisor — REST API",
+  "description": "InvoiceGuard — AI-Powered Invoice Risk Scanner API (TetraTHON 2026)",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "sql.js": "^1.12.0",
     "cors": "^2.8.5",
+    "csv-parse": "^5.5.3",
+    "dotenv": "^16.4.5",
     "express": "^4.18.2",
     "helmet": "^7.1.0",
-    "morgan": "^1.10.0"
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^11.0.5",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "nodemon": "^3.0.2"
