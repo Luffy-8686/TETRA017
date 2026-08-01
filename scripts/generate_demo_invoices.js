@@ -339,9 +339,94 @@ const invoices = [
   },
 ];
 
+<<<<<<< HEAD
 // Generate all HTML files
 let generated = 0;
 for (const inv of invoices) {
+=======
+// Append extra LOW-difficulty clean invoices
+const extraInvoices = [
+  {
+    filename: 'INV-2024-021_TechSupplies_Monitor.html',
+    data: {
+      invoiceNumber: 'INV-2024-021', date: '2024-11-01',
+      vendor: { name: 'TechSupplies Pvt Ltd', address: 'Plot 18, Andheri East, Mumbai 400069', email: 'billing@techsupplies.in', phone: '+91 22 4567 8901' },
+      gstin: '27AABCT1332L1ZX', address: 'Maharashtra',
+      items: [{ desc: 'Dell 24" FHD Monitor P2422H', hsn: '8528', qty: 3, rate: 9500, cgstRate: 9, sgstRate: 9 }],
+    }
+  },
+  {
+    filename: 'INV-2024-022_OfficeMart_Furniture.html',
+    data: {
+      invoiceNumber: 'INV-2024-022', date: '2024-11-03',
+      vendor: { name: 'OfficeMart Solutions', address: 'Koramangala, Bengaluru 560034', email: 'billing@officemart.co.in', phone: '+91 80 2345 6789' },
+      gstin: '29AABCO2345M1ZY', address: 'Karnataka',
+      items: [
+        { desc: 'Executive Desk (L-Shaped, Walnut Finish)', hsn: '9403', qty: 2, rate: 12000, cgstRate: 6, sgstRate: 6 },
+        { desc: 'Filing Cabinet (3-Drawer, Steel)', hsn: '9403', qty: 3, rate: 4500, cgstRate: 6, sgstRate: 6 },
+      ],
+    }
+  },
+  {
+    filename: 'INV-2024-023_CloudNet_Security.html',
+    data: {
+      invoiceNumber: 'INV-2024-023', date: '2024-11-18',
+      vendor: { name: 'CloudNet Services', address: 'Sector 62, Noida 201309', email: 'billing@cloudnet.io', phone: '+91 120 789 4560' },
+      gstin: '07AABCC4567O1ZA', address: 'Uttar Pradesh',
+      items: [{ desc: 'Cybersecurity Suite Annual License (25 endpoints)', hsn: '997331', qty: 1, rate: 42000, igstRate: 18 }],
+    }
+  },
+  {
+    filename: 'INV-2024-024_Sharma_Express.html',
+    data: {
+      invoiceNumber: 'INV-2024-024', date: '2024-11-28',
+      vendor: { name: 'Sharma Logistics', address: 'Nr. Vapi GIDC, Gujarat 396195', email: 'accounts@sharmalogistics.in', phone: '+91 260 245 7800' },
+      gstin: '24AABCS5678P1ZB', address: 'Gujarat',
+      items: [{ desc: 'Express Courier Nov (50 shipments)', hsn: '996812', qty: 50, rate: 180, cgstRate: 9, sgstRate: 9 }],
+    }
+  },
+  {
+    filename: 'INV-2024-025_PrintPro_BusinessCards.html',
+    data: {
+      invoiceNumber: 'INV-2024-025', date: '2024-12-02',
+      vendor: { name: 'PrintPro Technologies', address: 'Udyog Vihar, Gurugram 122016', email: 'ar@printpro.in', phone: '+91 124 456 7890' },
+      gstin: '06AABCP3456N1ZZ', address: 'Haryana',
+      items: [{ desc: 'Business Cards (250 pcs, Matte Lamination)', hsn: '4911', qty: 20, rate: 350, cgstRate: 6, sgstRate: 6 }],
+    }
+  },
+  {
+    filename: 'INV-2024-026_TechSupplies_UPS.html',
+    data: {
+      invoiceNumber: 'INV-2024-026', date: '2024-12-08',
+      vendor: { name: 'TechSupplies Pvt Ltd', address: 'Plot 18, Andheri East, Mumbai 400069', email: 'billing@techsupplies.in', phone: '+91 22 4567 8901' },
+      gstin: '27AABCT1332L1ZX', address: 'Maharashtra',
+      items: [
+        { desc: 'APC UPS 1500VA', hsn: '8504', qty: 4, rate: 7200, cgstRate: 9, sgstRate: 9 },
+        { desc: 'CAT6 Network Patch Cables (10-pack)', hsn: '8544', qty: 3, rate: 800, cgstRate: 9, sgstRate: 9 },
+      ],
+    }
+  },
+  {
+    filename: 'INV-2024-027_OfficeMart_Stationery.html',
+    data: {
+      invoiceNumber: 'INV-2024-027', date: '2024-12-18',
+      vendor: { name: 'OfficeMart Solutions', address: 'Koramangala, Bengaluru 560034', email: 'billing@officemart.co.in', phone: '+91 80 2345 6789' },
+      gstin: '29AABCO2345M1ZY', address: 'Karnataka',
+      items: [
+        { desc: 'Sticky Notes (100-pack)', hsn: '4820', qty: 10, rate: 120, cgstRate: 6, sgstRate: 6 },
+        { desc: 'Whiteboard Markers (Box of 12)', hsn: '9608', qty: 5, rate: 250, cgstRate: 6, sgstRate: 6 },
+        { desc: 'Presentation Folders (50-pack)', hsn: '4820', qty: 2, rate: 900, cgstRate: 6, sgstRate: 6 },
+      ],
+    }
+  },
+];
+
+const allInvoices = [...invoices, ...extraInvoices];
+
+let generated = 0;
+
+for (const inv of allInvoices) {
+>>>>>>> 4a0536bc33c6777f687d41fe87895a3939457459
   const html = invoiceHtml({ ...inv.data });
   const outPath = path.join(OUTPUT_DIR, inv.filename);
   fs.writeFileSync(outPath, html, 'utf-8');
