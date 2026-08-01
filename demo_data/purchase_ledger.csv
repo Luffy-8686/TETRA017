@@ -1,0 +1,17 @@
+ledger_invoice_number,ledger_vendor_name,ledger_date,ledger_amount,ledger_gstin,cost_center,account_code,description
+INV-2024-001,TechSupplies Pvt Ltd,2024-11-05,59000,27AABCT1332L1ZX,IT Department,ACC-5001,Laptop purchase
+INV-2024-002,OfficeMart Solutions,2024-11-08,11800,29AABCO2345M1ZY,Admin,ACC-5002,Office stationery
+INV-2024-003,PrintPro Technologies,2024-11-12,23600,06AABCP3456N1ZZ,Marketing,ACC-5003,Brochure printing
+INV-2024-004,CloudNet Services,2024-11-15,94400,07AABCC4567O1ZA,IT Department,ACC-5004,Cloud hosting Q4
+INV-2024-005,TechSupplies Pvt Ltd,2024-11-20,29500,27AABCT1332L1ZX,IT Department,ACC-5001,Keyboard & mouse bundle
+INV-2024-006,OfficeMart Solutions,2024-11-22,5900,29AABCO2345M1ZY,Admin,ACC-5002,Printer cartridges
+INV-2024-007,Sharma Logistics,2024-11-25,18880,24AABCS5678P1ZB,Warehouse,ACC-5005,Freight charges Nov
+INV-2024-008,PrintPro Technologies,2024-11-28,7080,06AABCP3456N1ZZ,Marketing,ACC-5003,Visiting cards
+INV-2024-009,CloudNet Services,2024-12-01,47200,07AABCC4567O1ZA,IT Department,ACC-5004,Software licenses
+INV-2024-010,TechSupplies Pvt Ltd,2024-12-05,118000,27AABCT1332L1ZX,IT Department,ACC-5001,Server unit
+INV-2024-011,Sharma Logistics,2024-12-08,9440,24AABCS5678P1ZB,Warehouse,ACC-5005,Last mile delivery
+INV-2024-012,OfficeMart Solutions,2024-12-10,14160,29AABCO2345M1ZY,Admin,ACC-5002,Office chairs x4
+INV-2024-013,PrintPro Technologies,2024-12-15,35400,06AABCP3456N1ZZ,Marketing,ACC-5003,Annual report printing
+INV-2024-014,CloudNet Services,2024-12-18,70800,07AABCC4567O1ZA,IT Department,ACC-5004,Dedicated server rental
+INV-2024-016,OfficeMart Solutions,2024-12-22,8850,29AABCO2345M1ZY,Admin,ACC-5002,Desk accessories
+INV-2024-018,Sharma Logistics,2024-12-28,12980,24AABCS5678P1ZB,Warehouse,ACC-5005,Courier services Dec

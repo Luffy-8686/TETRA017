@@ -1,0 +1,6 @@
+vendor_name,gstin,vendor_category,pan,state,approved,credit_limit,payment_terms
+TechSupplies Pvt Ltd,27AABCT1332L1ZX,IT Hardware,AABCT1332L,Maharashtra,TRUE,500000,Net-30
+OfficeMart Solutions,29AABCO2345M1ZY,Office Supplies,AABCO2345M,Karnataka,TRUE,200000,Net-15
+PrintPro Technologies,06AABCP3456N1ZZ,Printing Services,AABCP3456N,Haryana,TRUE,150000,Net-30
+CloudNet Services,07AABCC4567O1ZA,Cloud & IT Services,AABCC4567O,Delhi,TRUE,1000000,Net-45
+Sharma Logistics,24AABCS5678P1ZB,Logistics & Courier,AABCS5678P,Gujarat,TRUE,300000,Net-15
