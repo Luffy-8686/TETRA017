@@ -1,7 +1,9 @@
 import axios from 'axios';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
 const API = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: API_URL,
   timeout: 120000,
 });
 
@@ -71,6 +73,6 @@ export const getAllTimeVendors = async () =>
 
 // File preview URL
 export const getPreviewUrl = (invoiceId) =>
-  `http://localhost:5000/api/upload/preview/${invoiceId}`;
+  `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/upload/preview/${invoiceId}`;
 
 export default API;
