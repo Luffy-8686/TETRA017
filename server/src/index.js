@@ -7,15 +7,18 @@ const path = require('path');
 const config = require('./config');
 const { initDb } = require('./db');
 
-const uploadRoutes = require('./routes/upload');
+const uploadRoutes  = require('./routes/upload');
 const sessionRoutes = require('./routes/sessions');
-const resultRoutes = require('./routes/results');
-const vendorRoutes = require('./routes/vendors');
+const resultRoutes  = require('./routes/results');
+const vendorRoutes  = require('./routes/vendors');
+const scanRoutes    = require('./routes/scan');
 
 const app = express();
 
 const ALLOWED_ORIGINS = [
   'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
   'http://localhost:3000',
   config.CLIENT_URL,
 ].filter(Boolean);
@@ -71,10 +74,11 @@ app.get('/', (req, res) => {
 });
 
 // Routes
-app.use('/api/upload', uploadRoutes);
+app.use('/api/upload',   uploadRoutes);
 app.use('/api/sessions', sessionRoutes);
-app.use('/api/results', resultRoutes);
-app.use('/api/vendors', vendorRoutes);
+app.use('/api/results',  resultRoutes);
+app.use('/api/vendors',  vendorRoutes);
+app.use('/api/scan',     scanRoutes);
 
 // 404
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }));

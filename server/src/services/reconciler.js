@@ -5,7 +5,7 @@ const config = require('../config');
  */
 function normalizeVendorName(name) {
   if (!name) return '';
-  return String(name)
+  return name
     .toLowerCase()
     .replace(/\s+(pvt|ltd|private|limited|llp|inc|corp|co|solutions|services|technologies|tech)\b/gi, '')
     .replace(/[^a-z0-9]/g, '')
@@ -48,7 +48,7 @@ function levenshtein(a, b) {
  */
 function normalizeInvoiceNumber(num) {
   if (!num) return '';
-  return String(num).replace(/[\s\-_]/g, '').toUpperCase();
+  return num.replace(/[\s\-_]/g, '').toUpperCase();
 }
 
 /**
@@ -222,7 +222,7 @@ function reconcile(invoices, ledgerRows, vendorMaster) {
 
     // --- Check 5: Invalid GSTIN ---
     if (inv.gstin) {
-      const gstinClean = String(inv.gstin).replace(/\s/g, '').toUpperCase();
+      const gstinClean = inv.gstin.replace(/\s/g, '').toUpperCase();
       if (!config.GSTIN_REGEX.test(gstinClean)) {
         exceptions.push({
           invoice_id: inv.id,

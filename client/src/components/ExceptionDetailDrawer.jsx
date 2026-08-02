@@ -1,185 +1,193 @@
+import { StatusButtons, TIER_COLORS } from './ExceptionRow';
 import { getPreviewUrl } from '../api/client';
 
-const TIER_COLORS = {
-  HIGH:   { bg: 'bg-rose-500/20',    text: 'text-rose-400',    border: 'border-rose-500/40' },
-  MEDIUM: { bg: 'bg-amber-500/20',   text: 'text-amber-400',   border: 'border-amber-500/40' },
-  LOW:    { bg: 'bg-emerald-500/20', text: 'text-emerald-400', border: 'border-emerald-500/40' },
-};
-
 const TYPE_LABELS = {
-  DUPLICATE:             '🔁 Duplicate Invoice',
-  AMOUNT_MISMATCH:       '💰 Amount Mismatch',
-  MISSING_LEDGER:        '📭 Missing Ledger Entry',
-  VENDOR_NOT_IN_MASTER:  '🏢 Unknown Vendor',
-  INVALID_GSTIN:         '🔴 Invalid GSTIN Format',
-  DATE_MISMATCH:         '📅 Date Mismatch',
-  UNUSUAL_ACTIVITY:      '📈 Unusual Vendor Activity',
+  DUPLICATE:            '🔁 Duplicate Invoice',
+  AMOUNT_MISMATCH:      '💰 Amount Mismatch',
+  MISSING_LEDGER:       '📭 Missing Ledger Entry',
+  VENDOR_NOT_IN_MASTER: '🏢 Unknown Vendor',
+  INVALID_GSTIN:        '🔴 Invalid GSTIN Format',
+  DATE_MISMATCH:        '📅 Date Mismatch',
+  UNUSUAL_ACTIVITY:     '📈 Unusual Vendor Activity',
 };
 
-function FieldRow({ label, invoiceVal, ledgerVal }) {
-  const mismatch = ledgerVal !== undefined && invoiceVal !== null && ledgerVal !== null && String(invoiceVal) !== String(ledgerVal);
+function fmt(v) {
+  if (v === null || v === undefined) return null;
+  return String(v);
+}
+function fmtMoney(v) {
+  if (!v && v !== 0) return null;
+  return '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
+
+function FieldRow({ label, val, valLedger, mono }) {
+  const hasVal = val !== null && val !== undefined;
+  const hasLedger = valLedger !== undefined;
+  const mismatch = hasLedger && hasVal && valLedger !== null && String(val) !== String(valLedger);
+
   return (
-    <div className="grid grid-cols-3 gap-2 py-1.5 border-b border-white/5 last:border-0 text-xs">
-      <span className="text-slate-500 font-medium">{label}</span>
-      <span className={`font-mono ${mismatch ? 'text-rose-400' : 'text-slate-200'}`}>
-        {invoiceVal ?? <span className="text-slate-600 italic">null</span>}
+    <div style={{
+      display:'grid', gridTemplateColumns: hasLedger ? '1fr 1fr 1fr' : '1fr 1fr',
+      gap:8, padding:'9px 0',
+      borderBottom:'1px solid #374151',
+    }}>
+      <span style={{ fontSize:12, color:'#6b7280', fontWeight:500 }}>{label}</span>
+      <span style={{
+        fontSize:12, fontFamily: mono ? 'monospace' : 'inherit',
+        color: mismatch ? '#f87171' : hasVal ? '#f9fafb' : '#4b5563',
+        fontStyle: hasVal ? 'normal' : 'italic',
+      }}>
+        {hasVal ? val : 'Not extracted'}
       </span>
-      {ledgerVal !== undefined && (
-        <span className={`font-mono ${mismatch ? 'text-amber-400' : 'text-slate-400'}`}>
-          {ledgerVal ?? <span className="text-slate-600 italic">—</span>}
-          {mismatch && <span className="ml-1 text-rose-400">⚠</span>}
+      {hasLedger && (
+        <span style={{
+          fontSize:12, fontFamily:'monospace',
+          color: mismatch ? '#fbbf24' : '#9ca3af',
+        }}>
+          {valLedger ?? '—'}{mismatch && ' ⚠'}
         </span>
       )}
     </div>
   );
 }
 
-function ConfidenceBar({ label, score }) {
-  const pct = Math.round((score || 0) * 100);
-  const color = pct >= 80 ? 'bg-emerald-400' : pct >= 60 ? 'bg-amber-400' : 'bg-rose-400';
+function NullDataWarning({ filename }) {
   return (
-    <div className="flex items-center gap-2 py-0.5">
-      <span className="text-xs text-slate-500 w-28 flex-shrink-0">{label}</span>
-      <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${color} transition-all duration-500`} style={{ width: `${pct}%` }} />
+    <div style={{
+      background:'#451a03', border:'1px solid #78350f', borderRadius:8,
+      padding:'10px 12px', marginBottom:12,
+    }}>
+      <div style={{ fontSize:12, fontWeight:600, color:'#fcd34d', marginBottom:4 }}>
+        ⚠ Extraction data not available
       </div>
-      <span className={`text-xs font-mono w-10 text-right ${color.replace('bg-', 'text-')}`}>{pct}%</span>
+      <div style={{ fontSize:11, color:'#d97706', lineHeight:1.5 }}>
+        This invoice was uploaded but AI extraction failed (old session).
+        <strong style={{ color:'#fcd34d' }}> Create a new session</strong> to see full field comparison.
+        File: <span style={{ fontFamily:'monospace', color:'#fbbf24' }}>{filename || 'unknown'}</span>
+      </div>
     </div>
   );
 }
 
-export default function ExceptionDetailDrawer({ exId, data, loading, onClose }) {
-  const tier = data ? TIER_COLORS[data.risk_tier] || TIER_COLORS.LOW : TIER_COLORS.LOW;
-  const ledger = data?.source_ledger_row;
-  const confidence = data?.confidence_scores || {};
+export default function ExceptionDetailDrawer({ exId, data, loading, onClose, onStatusChange }) {
+  if (!exId) return null;
+
+  const tier = TIER_COLORS[data?.risk_tier] || TIER_COLORS.LOW;
   const previewUrl = data?.invoice_id ? getPreviewUrl(data.invoice_id) : null;
 
+  // Check if data is null/extraction failed
+  const extractionFailed = data && !data.invoice_number && !data.vendor_name && !data.total_amount;
+
   return (
-    <div className="w-[400px] flex-shrink-0 glass rounded-2xl overflow-hidden flex flex-col animate-fade-in" style={{ maxHeight: 'calc(100vh - 180px)', overflowY: 'auto' }}>
+    <div
+      className="animate-slide-in"
+      style={{
+        width: 340, flexShrink:0,
+        background:'#1f2937', border:'1px solid #374151',
+        borderRadius:12, padding:16, position:'sticky', top:72,
+        maxHeight:'calc(100vh - 100px)', overflowY:'auto',
+      }}
+    >
       {/* Header */}
-      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-white/5 sticky top-0">
-        <div>
-          <div className="text-white font-semibold text-sm">{data ? TYPE_LABELS[data.exception_type] || data.exception_type : 'Exception Detail'}</div>
-          {data && (
-            <div className={`inline-flex items-center gap-1.5 mt-1 text-xs font-bold px-2 py-0.5 rounded-full border ${tier.bg} ${tier.text} ${tier.border}`}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              {data.risk_tier} RISK · Score {data.risk_score}/100
-            </div>
-          )}
-        </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-white transition-colors text-xl">×</button>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14 }}>
+        <span style={{ fontSize:13, fontWeight:700, color:'#f9fafb' }}>Exception Detail</span>
+        <button onClick={onClose}
+          style={{ background:'none', border:'none', color:'#6b7280', cursor:'pointer', fontSize:18, lineHeight:1 }}>×</button>
       </div>
 
       {loading && (
-        <div className="flex-1 flex items-center justify-center py-12">
-          <div className="text-slate-400 text-sm animate-pulse">Loading details...</div>
+        <div style={{ textAlign:'center', padding:'32px 0', color:'#6b7280', fontSize:13 }}>
+          Loading…
         </div>
       )}
 
       {!loading && data && (
-        <div className="p-5 space-y-5">
-          {/* Flag reason */}
-          <div className={`p-3 rounded-xl border text-sm ${tier.bg} ${tier.border}`}>
-            <div className={`font-semibold mb-1 ${tier.text}`}>⚑ Flag Reason</div>
-            <div className="text-slate-200 text-xs leading-relaxed">{data.description}</div>
+        <>
+          {/* Risk badge */}
+          <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:14 }}>
+            <span style={{
+              fontSize:11, fontWeight:700, padding:'3px 10px', borderRadius:6,
+              background:tier.bg, color:tier.text, border:`1px solid ${tier.border}`,
+            }}>{data.risk_tier}</span>
+            <span style={{ fontSize:20, fontWeight:800, color:'#f9fafb', fontFamily:'Outfit,sans-serif' }}>
+              {data.risk_score}
+            </span>
+            <span style={{ fontSize:11, color:'#6b7280' }}>/100</span>
+            <span style={{
+              marginLeft:'auto', fontSize:11, padding:'3px 8px', borderRadius:6,
+              background:'#374151', color:'#d1d5db',
+            }}>{TYPE_LABELS[data.exception_type] || data.exception_type}</span>
           </div>
 
-          {/* Invoice preview */}
-          {previewUrl && (
-            <div>
-              <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2">Invoice Preview</div>
-              <div className="rounded-xl overflow-hidden border border-white/10 bg-black/20" style={{ height: 200 }}>
-                {data.file_type === 'pdf' ? (
-                  <iframe src={previewUrl} className="w-full h-full" title="Invoice Preview" />
-                ) : (
-                  <img src={previewUrl} alt="Invoice" className="w-full h-full object-contain" />
+          {/* Description */}
+          {data.description && (
+            <div style={{
+              background:'#111827', borderRadius:8, padding:'10px 12px',
+              fontSize:12, color:'#9ca3af', lineHeight:1.6, marginBottom:14,
+            }}>
+              {data.description}
+            </div>
+          )}
+
+          {/* Null data warning */}
+          {extractionFailed && <NullDataWarning filename={data.filename} />}
+
+          {/* Field comparison */}
+          {!extractionFailed && (
+            <div style={{ marginBottom:14 }}>
+              <div style={{
+                display:'flex', alignItems:'center', justifyContent:'space-between',
+                marginBottom:8,
+              }}>
+                <span style={{ fontSize:11, fontWeight:700, color:'#6b7280', letterSpacing:'0.06em', textTransform:'uppercase' }}>
+                  Field Comparison
+                </span>
+                {data.has_ledger && (
+                  <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginLeft:'auto' }}>
+                    <span style={{ fontSize:10, color:'#6b7280', textAlign:'center' }}>Invoice</span>
+                    <span style={{ fontSize:10, color:'#6b7280', textAlign:'center' }}>Ledger</span>
+                  </div>
                 )}
               </div>
-              <a href={previewUrl} target="_blank" rel="noreferrer" className="text-xs text-teal-400 hover:underline mt-1 inline-block">
-                Open full invoice ↗
-              </a>
+              <FieldRow label="Invoice #"  val={fmt(data.invoice_number)}  valLedger={data.has_ledger ? fmt(data.ledger_invoice_number) : undefined} mono />
+              <FieldRow label="Vendor"     val={fmt(data.vendor_name)}     />
+              <FieldRow label="Date"       val={fmt(data.invoice_date)}    valLedger={data.has_ledger ? fmt(data.ledger_date) : undefined} />
+              <FieldRow label="Taxable ₹"  val={fmtMoney(data.taxable_value)} valLedger={data.has_ledger ? fmtMoney(data.ledger_taxable) : undefined} mono />
+              <FieldRow label="CGST ₹"    val={fmtMoney(data.cgst)}        />
+              <FieldRow label="SGST ₹"    val={fmtMoney(data.sgst)}        />
+              <FieldRow label="IGST ₹"    val={fmtMoney(data.igst)}        />
+              <FieldRow label="Total ₹"   val={fmtMoney(data.total_amount)} valLedger={data.has_ledger ? fmtMoney(data.ledger_amount) : undefined} mono />
+              <FieldRow label="GSTIN"     val={fmt(data.gstin)}            mono />
             </div>
           )}
 
-          {/* Extracted fields vs Ledger */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Field Comparison</div>
-              {ledger && (
-                <div className="flex gap-3 text-xs">
-                  <span className="text-slate-300">Invoice</span>
-                  <span className="text-slate-500">Ledger</span>
-                </div>
-              )}
+          {/* Status actions */}
+          <div style={{ marginBottom:14 }}>
+            <div style={{ fontSize:11, color:'#6b7280', fontWeight:700, letterSpacing:'0.06em', textTransform:'uppercase', marginBottom:8 }}>
+              Review Action
             </div>
-            <div className="bg-white/5 rounded-xl p-3">
-              {ledger ? (
-                <>
-                  <div className="grid grid-cols-3 gap-2 py-1 text-xs font-semibold text-slate-500 border-b border-white/10 mb-1">
-                    <span>Field</span><span>Invoice</span><span>Ledger</span>
-                  </div>
-                  <FieldRow label="Invoice #" invoiceVal={data.invoice_number} ledgerVal={ledger.ledger_invoice_number} />
-                  <FieldRow label="Vendor" invoiceVal={data.vendor_name} ledgerVal={ledger.ledger_vendor_name} />
-                  <FieldRow label="Date" invoiceVal={data.invoice_date} ledgerVal={ledger.ledger_date} />
-                  <FieldRow label="Total (₹)" invoiceVal={data.total_amount} ledgerVal={ledger.ledger_amount} />
-                  <FieldRow label="GSTIN" invoiceVal={data.gstin} ledgerVal={ledger.ledger_gstin} />
-                </>
-              ) : (
-                <>
-                  <FieldRow label="Invoice #" invoiceVal={data.invoice_number} />
-                  <FieldRow label="Vendor" invoiceVal={data.vendor_name} />
-                  <FieldRow label="Date" invoiceVal={data.invoice_date} />
-                  <FieldRow label="Taxable (₹)" invoiceVal={data.taxable_value} />
-                  <FieldRow label="CGST (₹)" invoiceVal={data.cgst} />
-                  <FieldRow label="SGST (₹)" invoiceVal={data.sgst} />
-                  <FieldRow label="IGST (₹)" invoiceVal={data.igst} />
-                  <FieldRow label="Total (₹)" invoiceVal={data.total_amount} />
-                  <FieldRow label="GSTIN" invoiceVal={data.gstin} />
-                </>
-              )}
-            </div>
+            <StatusButtons
+              exId={data.id}
+              currentStatus={data.status || 'PENDING'}
+              onStatusChange={onStatusChange}
+            />
           </div>
 
-          {/* Confidence scores */}
-          {Object.keys(confidence).length > 0 && (
-            <div>
-              <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2">Extraction Confidence</div>
-              <div className="bg-white/5 rounded-xl p-3 space-y-1">
-                {Object.entries(confidence).map(([field, score]) => (
-                  <ConfidenceBar key={field} label={field.replace(/_/g, ' ')} score={score} />
-                ))}
-              </div>
-            </div>
+          {/* File link */}
+          {previewUrl && (
+            <a
+              href={previewUrl} target="_blank" rel="noreferrer"
+              style={{
+                display:'flex', alignItems:'center', gap:6,
+                fontSize:12, color:'#60a5fa', textDecoration:'none',
+                padding:'7px 10px', borderRadius:7,
+                background:'#1e3a5f', border:'1px solid #1d4ed8',
+              }}
+            >
+              ↗ Open full invoice
+            </a>
           )}
-
-          {/* Duplicate invoice link */}
-          {data.duplicate_invoice && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30">
-              <div className="text-rose-400 font-semibold text-xs mb-1">🔁 Duplicate Of</div>
-              <div className="text-slate-200 text-xs font-mono">{data.duplicate_invoice.filename}</div>
-              <div className="text-slate-400 text-xs mt-0.5">
-                Invoice #{data.duplicate_invoice.invoice_number} · {data.duplicate_invoice.vendor_name}
-              </div>
-            </div>
-          )}
-
-          {/* Ledger row snapshot */}
-          {ledger && (
-            <div>
-              <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-2">Matched Ledger Row</div>
-              <div className="bg-white/5 rounded-xl p-3 space-y-1">
-                {Object.entries(ledger).map(([k, v]) => (
-                  k !== 'id' && k !== 'session_id' && (
-                    <div key={k} className="flex justify-between text-xs">
-                      <span className="text-slate-500">{k.replace(/ledger_/g, '').replace(/_/g, ' ')}</span>
-                      <span className="text-slate-300 font-mono">{v ?? '—'}</span>
-                    </div>
-                  )
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        </>
       )}
     </div>
   );

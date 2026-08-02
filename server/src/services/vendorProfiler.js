@@ -1,34 +1,65 @@
 const { queryAll, queryOne, run } = require('../db');
 
-function computeTrustScore(totalInvoices, exceptionCount, hasHighRisk, hasDuplicate, hasInvalidGstin) {
+/**
+ * Trust score now factors in user review decisions:
+ * - ACCEPTED exceptions REDUCE the penalty (auditor approved it)
+ * - REJECTED exceptions INCREASE the penalty (auditor flagged fraud/error)
+ * - Unreviewed exceptions apply standard penalty
+ */
+function computeTrustScore(totalInvoices, exceptions) {
   let score = 100;
   if (totalInvoices === 0) return 100;
-  const exceptionRate = exceptionCount / totalInvoices;
-  score -= Math.round(exceptionRate * 40);
-  if (hasHighRisk) score -= 20;
-  if (hasDuplicate) score -= 15;
-  if (hasInvalidGstin) score -= 10;
+
+  for (const ex of exceptions) {
+    const status = ex.status || 'PENDING';
+    const tier   = ex.risk_tier || 'LOW';
+
+    // Base penalty by tier
+    const basePenalty = tier === 'HIGH' ? 18 : tier === 'MEDIUM' ? 10 : 5;
+
+    if (status === 'REJECTED') {
+      // User confirmed it's bad → full penalty × 1.5
+      score -= Math.round(basePenalty * 1.5);
+    } else if (status === 'ACCEPTED') {
+      // User reviewed and accepted → minor penalty (still had an issue)
+      score -= Math.round(basePenalty * 0.3);
+    } else {
+      // Pending review → standard penalty
+      score -= basePenalty;
+    }
+
+    // Extra penalties for specific types regardless of status
+    if (ex.exception_type === 'DUPLICATE'     && status !== 'ACCEPTED') score -= 8;
+    if (ex.exception_type === 'INVALID_GSTIN' && status !== 'ACCEPTED') score -= 6;
+  }
+
   return Math.max(0, Math.min(100, score));
 }
 
-function getTrustLabel(score) {
-  if (score >= 80) return 'TRUSTED';
-  if (score >= 60) return 'CAUTION';
-  if (score >= 40) return 'WATCH';
+/**
+ * Trust label based on score AND user decisions:
+ * - All invoices clean or all exceptions accepted → TRUSTED/CAUTION
+ * - Some rejections → WATCH
+ * - Majority rejections or very low score → BLACKLISTED
+ */
+function getTrustLabel(score, rejectedCount, totalExceptions) {
+  const rejectionRate = totalExceptions > 0 ? rejectedCount / totalExceptions : 0;
+
+  if (rejectionRate >= 0.5) return 'BLACKLISTED';      // majority rejected
+  if (score >= 80 && rejectionRate === 0) return 'TRUSTED';
+  if (score >= 60 || rejectionRate < 0.2) return 'CAUTION';
+  if (score >= 35) return 'WATCH';
   return 'BLACKLISTED';
 }
 
-/**
- * Build vendor trust profiles from invoices + exceptions.
- * Called automatically after session processing.
- */
 function computeVendorProfiles(sessionId, invoices, exceptions) {
   run('DELETE FROM vendor_profiles WHERE session_id = ?', [sessionId]);
 
   const vendorMaster = queryAll('SELECT * FROM vendor_master WHERE session_id = ?', [sessionId]);
-  const masterNames = vendorMaster.map(v => (v.vendor_name || '').toLowerCase().trim());
+  const masterNames  = vendorMaster.map(v => (v.vendor_name || '').toLowerCase().trim());
   const now = new Date().toISOString();
 
+  // Build vendor map from invoices
   const vendorMap = {};
   for (const inv of invoices) {
     const name = (inv.vendor_name || 'Unknown').trim();
@@ -44,35 +75,41 @@ function computeVendorProfiles(sessionId, invoices, exceptions) {
       };
     }
     vendorMap[name].total_invoices += 1;
-    vendorMap[name].total_amount += inv.total_amount || 0;
+    vendorMap[name].total_amount   += inv.total_amount || 0;
     if (inv.invoice_date) vendorMap[name].invoice_dates.push(inv.invoice_date);
   }
 
+  // Also handle vendors that appear ONLY in exceptions (null vendor_name invoices)
   for (const ex of exceptions) {
-    const inv = invoices.find(i => i.id === ex.invoice_id);
+    const inv  = invoices.find(i => i.id === ex.invoice_id);
     const name = (inv?.vendor_name || 'Unknown').trim();
-    if (vendorMap[name]) vendorMap[name].exceptions.push(ex);
+    if (vendorMap[name]) {
+      vendorMap[name].exceptions.push(ex);
+    }
   }
 
   for (const [name, data] of Object.entries(vendorMap)) {
-    const hasHighRisk = data.exceptions.some(e => e.risk_tier === 'HIGH');
-    const hasDuplicate = data.exceptions.some(e => e.exception_type === 'DUPLICATE');
-    const hasInvalidGstin = data.exceptions.some(e => e.exception_type === 'INVALID_GSTIN');
     const acceptedCount = data.exceptions.filter(e => e.status === 'ACCEPTED').length;
     const rejectedCount = data.exceptions.filter(e => e.status === 'REJECTED').length;
-    const lastEx = data.exceptions.length > 0
-      ? data.exceptions.sort((a, b) => b.risk_score - a.risk_score)[0]
+    const lastEx  = data.exceptions.length > 0
+      ? [...data.exceptions].sort((a, b) => b.risk_score - a.risk_score)[0]
       : null;
     const lastDate = data.invoice_dates.sort().reverse()[0] || null;
-    const trustScore = computeTrustScore(data.total_invoices, data.exceptions.length, hasHighRisk, hasDuplicate, hasInvalidGstin);
-    const trustLabel = getTrustLabel(trustScore);
+
+    const trustScore = computeTrustScore(data.total_invoices, data.exceptions);
+    const trustLabel = getTrustLabel(trustScore, rejectedCount, data.exceptions.length);
 
     run(
-      `INSERT INTO vendor_profiles (session_id, vendor_name, gstin, total_invoices, total_amount, exception_count, accepted_count, rejected_count, trust_score, trust_label, last_exception_type, last_invoice_date, in_vendor_master, updated_at)
+      `INSERT INTO vendor_profiles
+         (session_id, vendor_name, gstin, total_invoices, total_amount,
+          exception_count, accepted_count, rejected_count,
+          trust_score, trust_label, last_exception_type,
+          last_invoice_date, in_vendor_master, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [sessionId, name, data.gstin, data.total_invoices, data.total_amount,
        data.exceptions.length, acceptedCount, rejectedCount,
-       trustScore, trustLabel, lastEx?.exception_type || null, lastDate, data.in_vendor_master, now]
+       trustScore, trustLabel, lastEx?.exception_type || null,
+       lastDate, data.in_vendor_master, now]
     );
   }
 

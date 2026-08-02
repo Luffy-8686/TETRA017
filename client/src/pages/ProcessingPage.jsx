@@ -53,7 +53,7 @@ export default function ProcessingPage() {
   const sessionId = state.sessionId;
 
   useEffect(() => {
-    if (!sessionId) { navigate('/'); return; }
+    if (!sessionId) { navigate('/upload'); return; }
     runProcessing();
   }, []);
 
@@ -182,7 +182,7 @@ export default function ProcessingPage() {
       )}
       {status === 'error' && (
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/upload')}
           className="w-full py-4 rounded-2xl font-semibold text-lg bg-white/10 text-white hover:bg-white/20 transition-all"
         >
           ← Go Back & Retry

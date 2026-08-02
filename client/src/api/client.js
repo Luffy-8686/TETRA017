@@ -1,73 +1,76 @@
 import axios from 'axios';
 
-const api = axios.create({
-  baseURL: '/api',
-  timeout: 120000, // 2 min for LLM calls
+const API = axios.create({
+  baseURL: 'http://localhost:5000/api',
+  timeout: 120000,
 });
 
-api.interceptors.response.use(
-  res => res.data,
-  err => {
-    const msg = err.response?.data?.error || err.message || 'Request failed';
-    return Promise.reject(new Error(msg));
-  }
-);
-
 // Session
-export const createSession = () => api.post('/upload/session');
+export const createSession = async () => (await API.post('/upload/session')).data;
 
 // Uploads
-export const uploadInvoices = (sessionId, files, onProgress) => {
-  const form = new FormData();
-  files.forEach(f => form.append('invoices', f));
-  return api.post(`/upload/invoices?session_id=${sessionId}`, form, {
+export const uploadInvoices = async (sessionId, files, onProgress) => {
+  const fd = new FormData();
+  files.forEach(f => fd.append('invoices', f));
+  const { data } = await API.post(`/upload/invoices?session_id=${sessionId}`, fd, {
     headers: { 'Content-Type': 'multipart/form-data' },
     onUploadProgress: onProgress,
-    timeout: 300000, // 5 min for bulk upload + extraction
   });
+  return data;
 };
 
-export const uploadLedger = (sessionId, file) => {
-  const form = new FormData();
-  form.append('ledger', file);
-  return api.post(`/upload/ledger?session_id=${sessionId}`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+export const uploadLedger = async (sessionId, file) => {
+  const fd = new FormData();
+  fd.append('ledger', file);
+  return (await API.post(`/upload/ledger?session_id=${sessionId}`, fd)).data;
 };
 
-export const uploadVendors = (sessionId, file) => {
-  const form = new FormData();
-  form.append('vendors', file);
-  return api.post(`/upload/vendors?session_id=${sessionId}`, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+export const uploadVendors = async (sessionId, file) => {
+  const fd = new FormData();
+  fd.append('vendors', file);
+  return (await API.post(`/upload/vendors?session_id=${sessionId}`, fd)).data;
 };
 
 // Processing
-export const processSession = (sessionId) =>
-  api.post(`/sessions/process?session_id=${sessionId}`, {}, { timeout: 120000 });
+export const processSession = async (sessionId) =>
+  (await API.post(`/sessions/process?session_id=${sessionId}`)).data;
 
 // Results
-export const getExceptions = (sessionId, filters = {}) => {
-  const params = new URLSearchParams({ session_id: sessionId, ...filters });
-  return api.get(`/results/exceptions?${params}`);
+export const getExceptions = async (sessionId, filters = {}) => {
+  const params = { session_id: sessionId, ...filters };
+  return (await API.get('/results/exceptions', { params })).data;
 };
 
-export const getException = (id) => api.get(`/results/exceptions/${id}`);
+export const getException = async (id) =>
+  (await API.get(`/results/exceptions/${id}`)).data;
 
-export const getAuditLog = (sessionId, filters = {}) => {
-  const params = new URLSearchParams({ session_id: sessionId, ...filters });
-  return api.get(`/results/audit-log?${params}`);
-};
+export const updateExceptionStatus = async (id, status, review_note = '') =>
+  (await API.patch(`/results/exceptions/${id}/status`, { status, review_note })).data;
 
-export const getStats = (sessionId) =>
-  api.get(`/results/stats?session_id=${sessionId}`);
+export const getStats = async (sessionId) =>
+  (await API.get('/results/stats', { params: { session_id: sessionId } })).data;
 
-export const getInvoices = (sessionId) =>
-  api.get(`/results/invoices?session_id=${sessionId}`);
+export const getAuditLog = async (sessionId, filters = {}) =>
+  (await API.get('/results/audit-log', { params: { session_id: sessionId, ...filters } })).data;
 
-export const getSessions = () => api.get('/sessions');
+export const getInvoices = async (sessionId) =>
+  (await API.get('/results/invoices', { params: { session_id: sessionId } })).data;
 
-export const getPreviewUrl = (invoiceId) => `/api/upload/preview/${invoiceId}`;
+export const getSessions = async () =>
+  (await API.get('/sessions')).data;
 
-export default api;
+// Vendor Profiles
+export const getVendorProfiles = async (sessionId) =>
+  (await API.get('/vendors/profiles', { params: { session_id: sessionId } })).data;
+
+export const computeVendorProfiles = async (sessionId) =>
+  (await API.post(`/vendors/compute?session_id=${sessionId}`)).data;
+
+export const getAllTimeVendors = async () =>
+  (await API.get('/vendors/all-time')).data;
+
+// File preview URL
+export const getPreviewUrl = (invoiceId) =>
+  `http://localhost:5000/api/upload/preview/${invoiceId}`;
+
+export default API;

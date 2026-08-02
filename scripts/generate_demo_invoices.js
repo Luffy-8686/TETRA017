@@ -339,11 +339,6 @@ const invoices = [
   },
 ];
 
-<<<<<<< HEAD
-// Generate all HTML files
-let generated = 0;
-for (const inv of invoices) {
-=======
 // Append extra LOW-difficulty clean invoices
 const extraInvoices = [
   {
@@ -426,7 +421,6 @@ const allInvoices = [...invoices, ...extraInvoices];
 let generated = 0;
 
 for (const inv of allInvoices) {
->>>>>>> 4a0536bc33c6777f687d41fe87895a3939457459
   const html = invoiceHtml({ ...inv.data });
   const outPath = path.join(OUTPUT_DIR, inv.filename);
   fs.writeFileSync(outPath, html, 'utf-8');

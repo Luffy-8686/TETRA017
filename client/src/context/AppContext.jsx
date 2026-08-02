@@ -1,6 +1,8 @@
-import { createContext, useContext, useReducer } from 'react';
+import { createContext, useContext, useReducer, useEffect } from 'react';
 
 const AppContext = createContext(null);
+
+const savedTheme = localStorage.getItem('ig-theme') || 'dark';
 
 const initialState = {
   sessionId: null,
@@ -14,7 +16,11 @@ const initialState = {
   auditLog: [],
   activeExceptionId: null,
   filters: { tier: '', type: '', search: '' },
+  theme: savedTheme,       // 'dark' | 'light'
+  toasts: [],              // [{ id, message, type }]
 };
+
+let toastCounter = 0;
 
 function reducer(state, action) {
   switch (action.type) {
@@ -29,15 +35,35 @@ function reducer(state, action) {
     case 'SET_AUDIT_LOG': return { ...state, auditLog: action.payload };
     case 'SET_ACTIVE_EXCEPTION': return { ...state, activeExceptionId: action.payload };
     case 'SET_FILTERS': return { ...state, filters: { ...state.filters, ...action.payload } };
-    case 'RESET': return { ...initialState };
+    case 'SET_THEME':
+      localStorage.setItem('ig-theme', action.payload);
+      return { ...state, theme: action.payload };
+    case 'ADD_TOAST':
+      return { ...state, toasts: [...state.toasts, action.payload] };
+    case 'REMOVE_TOAST':
+      return { ...state, toasts: state.toasts.filter(t => t.id !== action.payload) };
+    case 'RESET': return { ...initialState, theme: state.theme };
     default: return state;
   }
 }
 
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+
+  // Apply theme to document
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', state.theme);
+  }, [state.theme]);
+
+  // Helper: show toast
+  const showToast = (message, type = 'info', duration = 3500) => {
+    const id = ++toastCounter;
+    dispatch({ type: 'ADD_TOAST', payload: { id, message, type } });
+    setTimeout(() => dispatch({ type: 'REMOVE_TOAST', payload: id }), duration);
+  };
+
   return (
-    <AppContext.Provider value={{ state, dispatch }}>
+    <AppContext.Provider value={{ state, dispatch, showToast }}>
       {children}
     </AppContext.Provider>
   );
