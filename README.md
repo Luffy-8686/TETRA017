@@ -100,6 +100,32 @@ Google Gemini 1.5 Flash (Vision + JSON mode)
 SQLite via sql.js (invoiceguard.db — zero config, pure JS)
 ```
 
+### Visual Architecture Flow
+
+```mermaid
+flowchart TD
+    classDef browser fill:#2563eb,stroke:#1e40af,color:#fff,rx:8px
+    classDef server fill:#16a34a,stroke:#15803d,color:#fff,rx:8px
+    classDef db fill:#7c3aed,stroke:#5b21b6,color:#fff,rx:8px
+    classDef ai fill:#ca8a04,stroke:#a16207,color:#fff,rx:8px
+    classDef route fill:#f8fafc,stroke:#cbd5e1,color:#334155,rx:4px
+
+    UI["💻 Browser<br/>(React 18 + Vite + Tailwind v4)"]:::browser
+    LLM["✨ Google Gemini 1.5 Flash<br/>(Vision + JSON Mode)"]:::ai
+    DB["🗄️ SQLite via sql.js<br/>(invoiceguard.db)"]:::db
+
+    subgraph NodeServer ["⚙️ Express.js API (Node 18, port 5000)"]
+        direction TB
+        R1["POST /api/upload/*<br/>(Session, Invoices, Ledger, Vendors)"]:::route
+        R2["POST /api/sessions/process<br/>(Run Reconciliation & Risk Scoring)"]:::route
+        R3["GET /api/results/*<br/>(Exceptions, Audit Log, Stats)"]:::route
+    end
+
+    UI <==>|"REST API"| NodeServer
+    R1 <==>|"Extract Image/PDF"| LLM
+    NodeServer <==>|"Read/Write"| DB
+```
+
 ### How Extraction Works
 1. Invoice file (HTML/PDF/PNG) is uploaded to the server
 2. File is base64-encoded and sent to **Gemini 1.5 Flash** with a structured JSON prompt
@@ -154,6 +180,32 @@ Tetrathon/
 │
 └── scripts/
     └── generate_demo_invoices.js
+```
+
+### Visual Project Structure
+
+```mermaid
+flowchart LR
+    classDef root fill:#0f172a,stroke:#334155,color:#fff,rx:6px
+    classDef folder fill:#1e293b,stroke:#475569,color:#cbd5e1,rx:4px
+    classDef file fill:#334155,stroke:#64748b,color:#f8fafc,rx:4px
+
+    Root["📁 Tetrathon"]:::root
+    
+    Client["📁 client<br/>(React UI)"]:::folder
+    Server["📁 server<br/>(Express API)"]:::folder
+    Data["📁 demo_data<br/>(Mock files)"]:::folder
+    
+    Root --> Client
+    Root --> Server
+    Root --> Data
+    
+    Client --> C1["📄 Pages<br/>(Upload, Dashboard)"]:::file
+    Client --> C2["📄 Components<br/>(Charts, Drawers)"]:::file
+    
+    Server --> S1["📄 Routes<br/>(API Endpoints)"]:::file
+    Server --> S2["📄 Services<br/>(AI & Reconciler)"]:::file
+    Server --> S3["📄 db.js<br/>(SQLite init)"]:::file
 ```
 
 ---
