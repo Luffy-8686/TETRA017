@@ -190,7 +190,7 @@ flowchart LR
     classDef folder fill:#1e293b,stroke:#475569,color:#cbd5e1,rx:4px
     classDef file fill:#334155,stroke:#64748b,color:#f8fafc,rx:4px
 
-    Root["📁 Tetrathon"]:::root
+    Root["📁 TETRA017"]:::root
     
     Client["📁 client<br/>(React UI)"]:::folder
     Server["📁 server<br/>(Express API)"]:::folder
